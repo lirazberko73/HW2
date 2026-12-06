@@ -1,5 +1,9 @@
 package il.ac.tau.cs.software1.bigram;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Locale;
 
@@ -79,17 +83,80 @@ public class BigramModel {
      * @post: mBigramCounts = prev(mBigramCounts)
      */
     public String[] buildVocabularyIndex(String fileName) throws IOException { // Question 1
-        // TODO: implement
-        return null;
+        // ===== שאלה 1: הקוד החדש מתחיל כאן =====
+        // מערך גדול ריק, ומונה שסופר כמה תאים בו כבר מלאים
+        String[] words = new String[MAX_VOCABULARY_SIZE];
+        int count = 0;
+
+        // קוראים את הקובץ שורה אחרי שורה, ומפרקים כל שורה לאסימונים לפי רווחים
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String[] tokens = line.trim().split("\\s+");
+                for (String token : tokens) {
+                    String word = normalizeWord(token);
+                    if (word == null) {
+                        continue; // לא מילה חוקית: מדלגים
+                    }
+                    // מוסיפים רק אם יש מקום, ורק אם המילה עוד לא נמצאת במערך
+                    if (count < MAX_VOCABULARY_SIZE && indexOfWord(words, count, word) == ELEMENT_NOT_FOUND) {
+                        words[count] = word;
+                        count++;
+                    }
+                }
+            }
+        }
+
+        // מעתיקים רק את התאים המלאים למערך באורך המדויק
+        String[] vocabulary = new String[count];
+        for (int i = 0; i < count; i++) {
+            vocabulary[i] = words[i];
+        }
+        return vocabulary;
+        // ===== סוף שאלה 1 =====
     }
+
+    // ===== מתודת עזר לשאלה 1 (חדשה) =====
+    // Returns the index of word among the first count cells of words, or ELEMENT_NOT_FOUND
+    private static int indexOfWord(String[] words, int count, String word) {
+        for (int i = 0; i < count; i++) {
+            if (words[i].equals(word)) {
+                return i;
+            }
+        }
+        return ELEMENT_NOT_FOUND;
+    }
+    // ===== סוף מתודת העזר =====
 
     /*
      * @post: mVocabulary = prev(mVocabulary)
      * @post: mBigramCounts = prev(mBigramCounts)
      */
     public int[][] buildCountsArray(String fileName, String[] vocabulary) throws IOException { // Question 2
-        // TODO: implement
-        return null;
+        // ===== שאלה 2: הקוד החדש מתחיל כאן =====
+        // טבלה ריבועית: שורה ועמודה לכל מילה באוצר המילים. כל התאים מתחילים מאפס
+        int[][] counts = new int[vocabulary.length][vocabulary.length];
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                // כל שורה היא משפט חדש, ולכן בתחילת שורה אין "מילה קודמת"
+                int prevIndex = ELEMENT_NOT_FOUND;
+                String[] tokens = line.trim().split("\\s+");
+                for (String token : tokens) {
+                    // האינדקס של המילה באוצר המילים, או מינוס 1 אם היא לא שם (או לא חוקית)
+                    int index = findIndex(vocabulary, normalizeWord(token));
+                    // סופרים זוג רק כששתי המילים הצמודות נמצאות באוצר המילים
+                    if (prevIndex != ELEMENT_NOT_FOUND && index != ELEMENT_NOT_FOUND) {
+                        counts[prevIndex][index]++;
+                    }
+                    // אסימון שלא באוצר המילים "שובר" את הרצף: הוא נהיה המילה הקודמת (מינוס 1)
+                    prevIndex = index;
+                }
+            }
+        }
+        return counts;
+        // ===== סוף שאלה 2 =====
     }
 
     /*
@@ -97,14 +164,69 @@ public class BigramModel {
      * @pre: fileName is a legal file path
      */
     public void saveModel(String fileName) throws IOException { // Question 3
-        // TODO: implement
+        // ===== שאלה 3: הקוד החדש מתחיל כאן =====
+        // קובץ אוצר המילים: שורת כותרת, ואז שורה לכל מילה עם האינדקס שלה
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(fileName + VOC_FILE_SUFFIX))) {
+            writer.write(mVocabulary.length + " words\n");
+            for (int i = 0; i < mVocabulary.length; i++) {
+                writer.write(i + "," + mVocabulary[i] + "\n");
+            }
+        }
+
+        // קובץ הספירות: שורה לכל זוג שהספירה שלו לא אפס. הלולאות הכפולות כבר נותנות את הסדר הנדרש
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(fileName + COUNTS_FILE_SUFFIX))) {
+            for (int i = 0; i < mBigramCounts.length; i++) {
+                for (int j = 0; j < mBigramCounts[i].length; j++) {
+                    if (mBigramCounts[i][j] != 0) {
+                        writer.write(i + "," + j + ":" + mBigramCounts[i][j] + "\n");
+                    }
+                }
+            }
+        }
+        // ===== סוף שאלה 3 =====
     }
 
     /*
      * @pre: fileName is a legal file path
      */
     public void loadModel(String fileName) throws IOException { // Question 4
-        // TODO: implement
+        // ===== שאלה 4: הקוד החדש מתחיל כאן =====
+        String[] vocabulary;
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName + VOC_FILE_SUFFIX))) {
+            // השורה הראשונה היא למשל "5 words": המספר שלפני הרווח הוא גודל אוצר המילים
+            String header = reader.readLine();
+            int size = Integer.parseInt(header.split(" ")[0]);
+            vocabulary = new String[size];
+            for (int i = 0; i < size; i++) {
+                // כל שורה היא "אינדקס,מילה". מפצלים רק בפסיק הראשון, כי גם במילה עצמה יכול להיות פסיק
+                String line = reader.readLine();
+                int comma = line.indexOf(',');
+                int index = Integer.parseInt(line.substring(0, comma));
+                vocabulary[index] = line.substring(comma + 1);
+            }
+        }
+
+        // טבלה חדשה מאפסים, וממלאים רק את הזוגות שמופיעים בקובץ
+        int[][] counts = new int[vocabulary.length][vocabulary.length];
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName + COUNTS_FILE_SUFFIX))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.isEmpty()) {
+                    continue;
+                }
+                // כל שורה היא "אינדקס1,אינדקס2:ספירה"
+                int comma = line.indexOf(',');
+                int colon = line.indexOf(':');
+                int first = Integer.parseInt(line.substring(0, comma));
+                int second = Integer.parseInt(line.substring(comma + 1, colon));
+                counts[first][second] = Integer.parseInt(line.substring(colon + 1));
+            }
+        }
+
+        // רק בסוף מפנים את השדות למערכים החדשים (לא כותבים לתוך המערכים הישנים)
+        mVocabulary = vocabulary;
+        mBigramCounts = counts;
+        // ===== סוף שאלה 4 =====
     }
 
     /*
@@ -114,8 +236,26 @@ public class BigramModel {
      * @post: if sentence is probable, according to the model, $ret = true, else, $ret = false
      */
     public boolean isLegalSentence(String sentence) { // Question 5
-        // TODO: implement
-        return false;
+        // ===== שאלה 5: הקוד החדש מתחיל כאן =====
+        // משפט ריק הוא חוקי
+        if (sentence.isEmpty()) {
+            return true;
+        }
+        String[] words = sentence.split(" ");
+
+        // מילה אחת: חוקי אם ורק אם היא באוצר המילים
+        if (words.length == 1) {
+            return getWordIndex(words[0]) != ELEMENT_NOT_FOUND;
+        }
+
+        // כמה מילים: כל זוג צמוד חייב להופיע לפחות פעם אחת בטקסט
+        for (int i = 0; i < words.length - 1; i++) {
+            if (getBigramCount(words[i], words[i + 1]) == 0) {
+                return false;
+            }
+        }
+        return true;
+        // ===== סוף שאלה 5 =====
     }
 
     ///////////////////////////////////////////////////////////////////////////

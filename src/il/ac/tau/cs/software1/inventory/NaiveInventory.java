@@ -7,34 +7,51 @@ public class NaiveInventory implements Inventory {
 
 	private static final int INITIAL_CAPACITY = 100;
 
-	// TODO: add the fields:
-	//       - an array of Collectibles (it may be larger than the number of items actually stored)
-	//       - an int that counts how many items are actually stored
+	// ===== שאלה 6: שני השדות (חדש) =====
+	// המערך יכול להיות ארוך ממספר הפריטים, והמונה אומר כמה תאים בו באמת מלאים
+	private Collectible[] collArr;
+	private int count;
+	// ===== סוף השדות =====
 
 	public NaiveInventory() {
-		// TODO: implement
+		// ===== שאלה 6 (חדש): מלאי חדש ריק, עם מערך באורך ההתחלתי =====
+		collArr = new Collectible[INITIAL_CAPACITY];
+		count = 0;
 	}
 
 	@Override
 	public void collect(Collectible collectible) {
-		// TODO: implement
+		// ===== שאלה 6 (חדש) =====
+		// אם המערך מלא: יוצרים מערך כפול באורכו, ומעתיקים אליו את הפריטים באותו סדר
+		if (count == collArr.length) {
+			Collectible[] bigger = new Collectible[collArr.length * 2];
+			for (int i = 0; i < count; i++) {
+				bigger[i] = collArr[i];
+			}
+			collArr = bigger;
+		}
+		// מכניסים את הפריט לתא הפנוי הבא ומגדילים את המונה
+		collArr[count] = collectible;
+		count++;
 	}
 
 	@Override
 	public float getTotalWeight() {
-		// TODO: implement
-		return 0.f;
+		// ===== שאלה 6 (חדש): סכום המשקלים של הפריטים השמורים בלבד =====
+		float total = 0.f;
+		for (int i = 0; i < count; i++) {
+			total += collArr[i].getWeight();
+		}
+		return total;
 	}
 
 	@Override
 	public int getCurrentCount() {
-		// TODO: implement
-		return 0;
+		return count; // ===== שאלה 6 (חדש) =====
 	}
 
 	// Returns the array of Collectibles that is stored in the field of this class
 	public Collectible[] getCollArr() {
-		// TODO: implement
-		return null;
+		return collArr; // ===== שאלה 6 (חדש) =====
 	}
 }
